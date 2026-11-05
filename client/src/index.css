@@ -1,0 +1,97 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0A0A0B;
+  --surface: #111110;
+  --surface-2: #1A1A18;
+  --border: rgba(255,255,255,0.06);
+  --border-hover: rgba(245,158,11,0.35);
+  --gold: #F59E0B;
+  --gold-light: #FCD34D;
+  --gold-dim: rgba(245,158,11,0.12);
+  --text: #FAFAF9;
+  --text-muted: rgba(250,250,249,0.45);
+  --text-dim: rgba(250,250,249,0.2);
+  --green: #4ADE80;
+  --red: #F87171;
+  --blue: #60A5FA;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(245,158,11,0.2); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(245,158,11,0.4); }
+
+/* Reusable utility classes */
+.surface { background: var(--surface); border: 1px solid var(--border); }
+.surface-2 { background: var(--surface-2); border: 1px solid var(--border); }
+
+.gold-text {
+  background: linear-gradient(90deg, #F59E0B, #FCD34D);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.gold-btn {
+  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+  color: #0A0A0B;
+  font-weight: 800;
+  box-shadow: 0 4px 24px rgba(245,158,11,0.25);
+  transition: all 0.2s;
+}
+.gold-btn:hover {
+  box-shadow: 0 8px 32px rgba(245,158,11,0.4);
+  transform: translateY(-1px);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  transition: border-color 0.2s;
+}
+.card:hover { border-color: var(--border-hover); }
+
+.glow-gold { box-shadow: 0 0 30px rgba(245,158,11,0.15); }
+
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+.shimmer {
+  background: linear-gradient(90deg, transparent, rgba(245,158,11,0.06), transparent);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}
+.float { animation: float 4s ease-in-out infinite; }
+
+/* Heatmap */
+.react-calendar-heatmap text { fill: var(--text-dim); font-size: 9px; }
+.react-calendar-heatmap .color-empty { fill: rgba(255,255,255,0.04); }
+.react-calendar-heatmap .color-scale-1 { fill: rgba(245,158,11,0.2); }
+.react-calendar-heatmap .color-scale-2 { fill: rgba(245,158,11,0.45); }
+.react-calendar-heatmap .color-scale-3 { fill: rgba(245,158,11,0.7); }
+.react-calendar-heatmap .color-scale-4 { fill: #F59E0B; }
+.react-calendar-heatmap rect { rx: 2; }
