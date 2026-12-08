@@ -1,11 +1,9 @@
 const RoadmapProgress = require('../models/RoadmapProgress');
 const Problem = require('../models/Problem');
 const User = require('../models/User');
-const { calculateNextRevision } = require('../services/intelligenceEngine');
 
-// Encode URL to safe MongoDB Map key (replace . and $ with safe chars)
-const encodeKey = (url) => Buffer.from(url).toString('base64').replace(/=/g,'');
-const decodeKey = (key) => Buffer.from(key, 'base64').toString('utf8');
+// Encode URL to safe MongoDB Map key (no dots or $ allowed)
+const encodeKey = (url) => Buffer.from(url).toString('base64').replace(/=/g, '');
 
 // GET /api/roadmap-progress/:role
 const getProgress = async (req, res) => {
@@ -15,14 +13,14 @@ const getProgress = async (req, res) => {
     if (!progress) {
       progress = await RoadmapProgress.create({ user: req.user._id, role, problems: {} });
     }
-    // Convert Map to plain object — decode base64 keys back to URLs
+    // Decode base64 keys back to URLs
     const data = {};
     progress.problems.forEach((val, key) => {
       try {
         const url = Buffer.from(key, 'base64').toString('utf8');
         data[url] = val;
       } catch {
-        data[key] = val; // fallback
+        data[key] = val;
       }
     });
     res.json({ success: true, data });
@@ -35,11 +33,10 @@ const getProgress = async (req, res) => {
 const toggleProblem = async (req, res) => {
   try {
     const { role } = req.params;
-    const { url, title, platform, difficulty } = req.body;
+    const { url, title, platform, difficulty, topics } = req.body;
 
     if (!url) return res.status(400).json({ success: false, message: 'url required' });
 
-    // Encode URL to safe key
     const safeKey = encodeKey(url);
 
     let progress = await RoadmapProgress.findOne({ user: req.user._id, role });
@@ -50,46 +47,75 @@ const toggleProblem = async (req, res) => {
     const current = progress.problems.get(safeKey);
     const nowSolved = !(current?.solved);
 
-    progress.problems.set(safeKey, { solved: nowSolved, solvedAt: nowSolved ? new Date() : null });
+    progress.problems.set(safeKey, {
+      solved: nowSolved,
+      solvedAt: nowSolved ? new Date() : null,
+    });
     await progress.save();
 
-    // If marking solved → also add to Problem Tracker
+    // If marking as solved → add to Problem Tracker + update streak
     if (nowSolved && title && platform) {
       try {
+        // Check if already in tracker
         const existing = await Problem.findOne({ user: req.user._id, title, platform });
+
         if (!existing) {
-          const diff = difficulty
-            ? (difficulty.charAt(0).toUpperCase() + difficulty.slice(1).toLowerCase())
-            : 'Medium';
+          // Fix difficulty capitalization (roadmap sends 'easy','medium','hard')
+          let diff = 'Medium';
+          if (difficulty) {
+            const d = difficulty.charAt(0).toUpperCase() + difficulty.slice(1).toLowerCase();
+            if (['Easy', 'Medium', 'Hard', 'Basic'].includes(d)) diff = d;
+          }
+
+          // Build topics array
+          const topicsArr = Array.isArray(topics)
+            ? topics
+            : (topics ? [topics] : []);
+
           await Problem.create({
-            user: req.user._id, title, platform, url,
-            difficulty: ['Easy','Medium','Hard','Basic'].includes(diff) ? diff : 'Medium',
-            topics: [],
+            user: req.user._id,
+            title,
+            platform,
+            url,
+            difficulty: diff,
+            topics: topicsArr,
             status: 'solved',
             solvedAt: new Date(),
             needsRevision: true,
-            nextRevisionDate: new Date(Date.now() + 24*60*60*1000),
+            nextRevisionDate: new Date(Date.now() + 24 * 60 * 60 * 1000),
             revisionEase: 2.5,
+            attemptsCount: 1,
+            solvedWithoutHelp: true,
           });
+
+          console.log(`✅ Added to tracker: "${title}" | ${diff} | topics: ${topicsArr}`);
         }
 
         // Update streak
         const user = await User.findById(req.user._id);
-        const today = new Date(); today.setHours(0,0,0,0);
-        const yesterday = new Date(today); yesterday.setDate(yesterday.getDate()-1);
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
         const last = user.lastActiveDate ? new Date(user.lastActiveDate) : null;
-        if (last) last.setHours(0,0,0,0);
+        if (last) last.setHours(0, 0, 0, 0);
+
         let streak = user.currentStreak || 0;
-        if (!last || last < yesterday) streak = 1;
-        else if (last && last.getTime() === yesterday.getTime()) streak += 1;
+        if (!last || last < yesterday) {
+          streak = 1; // reset — gap in solving
+        } else if (last && last.getTime() === yesterday.getTime()) {
+          streak += 1; // consecutive day
+        }
         // if last === today, streak stays same
+
         await User.findByIdAndUpdate(req.user._id, {
           currentStreak: streak,
-          longestStreak: Math.max(user.longestStreak||0, streak),
+          longestStreak: Math.max(user.longestStreak || 0, streak),
           lastActiveDate: new Date(),
         });
+
+        console.log(`🔥 Streak: ${streak}`);
       } catch (inner) {
-        console.error('Tracker/streak update error:', inner.message);
+        console.error('Tracker/streak error:', inner.message);
+        // Non-fatal — progress is still saved
       }
     }
 
@@ -100,7 +126,7 @@ const toggleProblem = async (req, res) => {
   }
 };
 
-// GET /api/roadmap-progress/:role/stats — how many problems solved per phase/topic
+// GET /api/roadmap-progress/:role/stats
 const getStats = async (req, res) => {
   try {
     const { role } = req.params;

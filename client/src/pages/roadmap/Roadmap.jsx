@@ -187,7 +187,7 @@ export default function Roadmap() {
     fetchProgress(role);
   };
 
-  const toggleProblem = async (role, problemData) => {
+  const toggleProblem = async (role, problemData, topicLabel) => {
     if (toggling === problemData.url) return;
     setToggling(problemData.url);
     try {
@@ -196,6 +196,7 @@ export default function Roadmap() {
         title: problemData.title,
         platform: problemData.platform,
         difficulty: problemData.difficulty,
+        topics: topicLabel ? [topicLabel] : [],
       });
       setProgress(prev => ({
         ...prev,
